@@ -7,7 +7,7 @@ set -euo pipefail
 main() {
     SKILL_DIR="${HOME}/.claude/skills/seo"
     AGENT_DIR="${HOME}/.claude/agents"
-    REPO_URL="https://github.com/AgriciDaniel/claude-seo"
+    REPO_URL="https://github.com/itsme-akay/claude-seo-toolkit"
     # Pin to a specific release tag to prevent silent updates from main.
     # This default MUST be bumped on every release. CI guard
     # (tests/test_manifest_consistency.py) enforces this matches plugin.json.
@@ -29,11 +29,29 @@ main() {
     cleanup() { rm -rf -- "${TEMP_DIR}"; }
     trap cleanup EXIT
 
-    echo "↓ Downloading Claude SEO (${REPO_TAG})..."
-    if ! clone_output=$(git clone --depth 1 --branch "${REPO_TAG}" "${REPO_URL}" "${TEMP_DIR}/claude-seo" 2>&1); then
-        echo "✗ Could not download ${REPO_URL} at ${REPO_TAG}. Nothing was installed." >&2
-        echo "${clone_output}" >&2
-        exit 1
+    # Run from a clone (bash claude-seo-toolkit/install.sh): install that clone,
+    # so the files the user reviewed are the files that get installed. Piped
+    # runs (curl | bash) have no script directory and download the pinned tag.
+    # Setting CLAUDE_SEO_TAG always forces the download.
+    SOURCE_DIR=""
+    if [ -z "${CLAUDE_SEO_TAG:-}" ] && [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+        script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+        if [ -f "${script_dir}/.claude-plugin/plugin.json" ] && [ -d "${script_dir}/skills/seo" ]; then
+            SOURCE_DIR="${script_dir}"
+        fi
+    fi
+
+    if [ -n "${SOURCE_DIR}" ]; then
+        echo "→ Installing from local checkout ${SOURCE_DIR}"
+        mkdir -p "${TEMP_DIR}/claude-seo"
+        cp -R "${SOURCE_DIR}/." "${TEMP_DIR}/claude-seo/"
+    else
+        echo "↓ Downloading Claude SEO (${REPO_TAG})..."
+        if ! clone_output=$(git clone --depth 1 --branch "${REPO_TAG}" "${REPO_URL}" "${TEMP_DIR}/claude-seo" 2>&1); then
+            echo "✗ Could not download ${REPO_URL} at ${REPO_TAG}. Nothing was installed." >&2
+            echo "${clone_output}" >&2
+            exit 1
+        fi
     fi
 
     # Track what this installer owns. A skill or agent with the same name that
