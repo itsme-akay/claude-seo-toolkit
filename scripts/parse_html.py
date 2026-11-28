@@ -22,6 +22,12 @@ Output keys (JSON):
                                                image or an ancestor is
                                                aria-hidden or has role
                                                presentation / none
+                            image_role         content, ui (icon, badge,
+                                               48px or smaller, inside a
+                                               button or tooltip) or pixel
+                                               (tracking or 3x3 or smaller);
+                                               only content images count
+                                               toward missing alt text
                           and, with --probe-images, served_format,
                           served_bytes, negotiated, probe_error, probed_src
     links                 {internal, external}. Hosts that differ only by a
@@ -84,6 +90,7 @@ _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 import requests  # noqa: E402  (url_safety already hard-requires it)
+from image_roles import image_role  # noqa: E402
 from url_safety import (  # noqa: E402, I001
     MAX_PAGE_BYTES,
     URLSafetyError,
@@ -796,6 +803,7 @@ def parse_html(html: str, base_url: Optional[str] = None) -> dict:
             "resolved_src": resolved_src,
             "srcset_candidates": srcset_candidates,
             "decorative": _is_decorative_image(img),
+            "image_role": image_role(img, src or ""),
         })
 
     # Links

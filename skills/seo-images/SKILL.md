@@ -22,6 +22,7 @@ metadata:
 
 ### Alt Text
 - Present on all `<img>` elements (except decorative: `role="presentation"`). `parse_html.py` marks these with `decorative: true`; do not flag them for missing alt text.
+- Count missing alt per class, using `image_role` from `parse_html.py`: `content` (product and article photos), `ui` (icons, badges, sprites, images 48px or smaller, images in buttons or tooltips) and `pixel` (tracking pixels). Only `content` images drive the missing-alt finding, the ratio and the Images score. Report `ui` images without alt as a low-priority note, and ignore pixels.
 - Descriptive: describes the image content, not "image.jpg" or "photo"
 - Includes relevant keywords where natural, not keyword-stuffed
 - Length: 10-125 characters

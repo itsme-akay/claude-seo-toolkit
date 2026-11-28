@@ -149,7 +149,7 @@ POSITIVE: dict[str, dict] = {
     "uses-frames": {"html": FRAMESET},
     "deprecated-html-tags": {"body": main_content("<center>Old</center><font>markup</font>")},
     "placeholder-text": {"body": main_content("<p>Lorem ipsum dolor sit amet.</p>")},
-    "images-missing-alt": {"body": main_content('<img src="/chart.png" width="4" height="4">')},
+    "images-missing-alt": {"body": main_content('<img src="/chart.png" width="640" height="360">')},
     "images-missing-dimensions": {"body": main_content('<img src="/chart.png" alt="Roast curve chart">')},
     "first-image-lazy-loaded": {"body": main_content().replace("<img ", '<img loading="lazy" ', 1)},
     "links-without-text": {"body": main_content('<a href="/empty"></a>')},
@@ -333,7 +333,8 @@ def test_empty_alt_is_a_fact_not_a_finding():
     result = run(body=main_content('<img src="/rule.png" alt="" width="4" height="4">'))
     assert "images-missing-alt" not in ids(result)
     assert result["facts"]["images"] == {
-        "total": 2, "missing_alt": 0, "empty_alt": 1, "missing_dimensions": 0, "first_image_lazy": False,
+        "total": 2, "content": 1, "missing_alt": 0, "missing_alt_ui": 0, "tracking_pixels": 0,
+        "empty_alt": 1, "missing_dimensions": 0, "first_image_lazy": False,
     }
 
 
@@ -876,3 +877,31 @@ def test_fetch_page_public_only_ignores_the_local_allowlist(monkeypatch):
     monkeypatch.setattr(_socket.socket, "connect", lambda self, addr: connects.append(addr))
     out = fetch_page.fetch_page("http://127.0.0.1:8765/admin/delete?id=1", timeout=2, public_only=True)
     assert out["error"] and "url_safety" in out["error"] and connects == []
+
+
+def test_missing_alt_counts_only_content_images():
+    body = main_content(
+        '<img src="/products/espresso-grinder.jpg" width="800" height="800">'
+        '<img src="/static/badge-new.svg" width="16" height="16">'
+        '<img src="/assets/icons/cart.png">'
+        '<button><img src="/close.png"></button>'
+        '<span class="price-tooltip"><img src="/info.png"></span>'
+        '<img src="https://www.facebook.com/tr?id=1&ev=PageView" width="1" height="1">'
+    )
+    result = run(body=body)
+    images = result["facts"]["images"]
+    assert images["missing_alt"] == 1
+    assert images["missing_alt_ui"] == 4
+    assert images["tracking_pixels"] == 1
+    evidence = finding(result, "images-missing-alt")["evidence"]
+    assert evidence.startswith(f"1 of {images['content']} images")
+    assert "espresso-grinder" in evidence
+
+
+def test_icons_and_pixels_alone_do_not_raise_missing_alt():
+    body = main_content(
+        '<img src="/static/badge-new.svg" width="16" height="16">'
+        '<img src="/spacer.gif" width="1" height="1">'
+    )
+    result = run(body=body)
+    assert "images-missing-alt" not in ids(result)
