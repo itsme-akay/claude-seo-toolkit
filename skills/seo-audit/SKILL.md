@@ -55,6 +55,17 @@ header, or 403/503 responses after earlier 200s), drop to 1 concurrent request
 with a delay of 5 seconds or more, and do not run other probes (PageSpeed,
 screenshots, technical checks) from the same IP at the same time.
 
+### Protected or staging sites
+
+To audit a site behind a shared-secret header, basic auth or a preview cookie,
+ask the user to set `CLAUDE_SEO_EXTRA_HEADERS` (one `Name: value` per line)
+in their own shell before starting Claude Code, so the secret never appears in
+the conversation. `fetch_page.py` then sends those headers to the audited
+origin only; a redirect to another scheme, host or port drops them. Save each
+page with `fetch_page.py <url> -o page.html`, then run
+`parse_html.py page.html --url <url> --json` on the saved file. Headless rendering, PageSpeed and other third-party tools
+cannot reach a protected site; list them under Limitations.
+
 ## Output Files
 
 - `{domain}-audit/FULL-AUDIT-REPORT.md`: Comprehensive findings
