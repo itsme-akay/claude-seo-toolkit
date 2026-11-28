@@ -35,7 +35,7 @@ metadata:
    - `seo-sxo` -- Search experience analysis: page-type mismatch, user stories, persona scoring (always include in full audits)
    - `seo-drift` -- Drift analysis: compare against stored baseline (spawn when drift baseline exists for the URL via `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run drift_history.py <url>`)
    - `seo-ecommerce` -- Product schema, marketplace intelligence (spawn when E-commerce industry detected)
-5. **Score** -- aggregate into SEO Health Score (0-100)
+5. **Score** -- write each category score (0-100, or `null` when it was not measured) into `audit-data.json`, then run `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run audit_score.py {domain}-audit/audit-data.json --write`. Report the `health_score` it returns; do not compute the weighted score yourself. When `status` is `partial`, name the categories in `not_measured`; when it is `insufficient_coverage` or `no_data`, give no overall score
 6. **Persist audit artifacts** -- write all outputs under `{domain}-audit/`
 7. **Report** -- generate prioritized action plan and optional PDF/HTML report
 
@@ -117,6 +117,8 @@ Write `{domain}-audit/audit-data.json` with this shape so `"${CLAUDE_PLUGIN_ROOT
 | Performance (CWV) | 10% |
 | AI Search Readiness | 10% |
 | Images | 5% |
+
+`audit_score.py` applies these weights. A category that was not measured is left out and the rest are rescaled, never counted as 0.
 
 ## Report Structure
 
