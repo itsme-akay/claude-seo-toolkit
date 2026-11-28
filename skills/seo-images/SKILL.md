@@ -181,6 +181,12 @@ Add `decoding="async"` to non-LCP images to prevent image decoding from blocking
 - Hyphenated, lowercase, no special characters
 - Include relevant keywords
 
+### Duplicate Images
+- Run `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run parse_html.py --url <url> --json > page.json`, then `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run image_duplicates.py page.json`
+- `exact_duplicates`: the same bytes under several URLs. Recommend one canonical URL per image so signals are not split
+- `near_duplicates`: the same photo resized or recompressed (dHash distance 6 or less). On product pages, flag variants that reuse one photo
+- Only content images are checked; icons, pixels, SVGs and flat colors are skipped. `indexed_image_search` is not performed (needs a search API); say so instead of guessing
+
 ### CDN Usage
 - Check if images served from CDN (different domain, CDN headers)
 - Recommend CDN for image-heavy sites
