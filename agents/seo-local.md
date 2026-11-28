@@ -61,9 +61,9 @@ Load `${CLAUDE_PLUGIN_ROOT}/skills/seo/references/local-schema-types.md` for:
 Load `${CLAUDE_PLUGIN_ROOT}/skills/seo/references/local-schema-multilocation.md` for multi-location
 `@id`/`branchOf` patterns and the deprecated or invalid local types to flag.
 
-## DataForSEO Integration (Optional)
+## DataForSEO Data (Optional)
 
-If DataForSEO MCP tools are available, use `business_data_business_listings_search` for live GBP/business-listing data and `serp_organic_live_advanced` for real-time local pack positions.
+You have no MCP tools, so you cannot call DataForSEO yourself and must not try. If the orchestrator passed `business_data_business_listings_search` or `serp_organic_live_advanced` results in your prompt, use them for GBP and local pack data and label them "DataForSEO (live)". Otherwise note under Limitations that live listing and local pack data were not available.
 
 ## Output Format
 

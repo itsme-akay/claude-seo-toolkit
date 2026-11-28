@@ -60,9 +60,9 @@ cohere-ai
 
 Only 11% of domains are cited by both ChatGPT and Google AI Overviews, so platform optimization matters.
 
-## DataForSEO Integration (Optional)
+## DataForSEO Data (Optional)
 
-If DataForSEO MCP tools are available, use `ai_optimization_chat_gpt_scraper` for live ChatGPT visibility and `ai_opt_llm_ment_search` for LLM mention tracking.
+You have no MCP tools, so you cannot call DataForSEO yourself and must not try. If the orchestrator passed DataForSEO results in your prompt (for example `ai_optimization_chat_gpt_scraper` or `ai_opt_llm_ment_search` output), use them and label them "DataForSEO (live)". Otherwise list live ChatGPT visibility and LLM mentions under Limitations.
 
 ## Output Format
 
