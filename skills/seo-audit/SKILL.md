@@ -50,6 +50,11 @@ Concurrent requests: 5
 Delay between requests: 1 second
 ```
 
+If the site shows bot protection (a challenge page, a `cf-mitigated` or similar
+header, or 403/503 responses after earlier 200s), drop to 1 concurrent request
+with a delay of 5 seconds or more, and do not run other probes (PageSpeed,
+screenshots, technical checks) from the same IP at the same time.
+
 ## Output Files
 
 - `{domain}-audit/FULL-AUDIT-REPORT.md`: Comprehensive findings
@@ -143,6 +148,9 @@ Write `{domain}-audit/audit-data.json` with this shape so `"${CLAUDE_PLUGIN_ROOT
 - Current implementation
 - Validation errors
 - Missing opportunities
+- Markup that may be served to verified crawlers only: report it as
+  "unverified for crawlers", not as missing, until a search engine's own tool
+  confirms it (see seo-schema Detection)
 
 ### Performance
 - LCP, INP, CLS scores
@@ -200,6 +208,7 @@ drawing conclusions. A date overlap is a hypothesis, never proof of cause.
 | URL unreachable (DNS failure, connection refused) | Report the error clearly. Do not guess site content. Suggest the user verify the URL and try again. |
 | robots.txt blocks crawling | Report which paths are blocked. Analyze only accessible pages and note the limitation in the report. |
 | Rate limiting (429 responses) | Back off and reduce concurrent requests. Report partial results with a note on which sections could not be completed. |
+| Sudden 403/503, or a redirect to a challenge page, after earlier 200s on the same site | The audit's own crawl probably tripped bot protection. Stop, wait, then re-check a few of the affected URLs one at a time from a fresh session. Report a site defect only if the error reproduces; otherwise report "crawler was blocked by site protection; results partial". Discard every on-page metric (H1, content, images, links) taken from a non-200 response; never score a page from a blocked body. |
 | Timeout on large sites (500+ pages) | Cap the crawl at the timeout limit. Report findings for pages crawled and estimate total site scope. |
 | Subagent hits its `maxTurns` budget on a large site | Findings are not lost: every audit subagent writes a partial `output_dir/findings/*.md` after its first analysis pass and overwrites it with the complete findings before finishing. Read whatever findings file exists and merge it into the report, noting it may be partial. |
 
