@@ -22,6 +22,7 @@ metadata:
 
 ### Alt Text
 - Present on all `<img>` elements (except decorative: `role="presentation"`). `parse_html.py` marks these with `decorative: true`; do not flag them for missing alt text.
+- Count missing alt per class, using `image_role` from `parse_html.py`: `content` (product and article photos), `ui` (icons, badges, sprites, images 48px or smaller, images in buttons or tooltips) and `pixel` (tracking pixels). Only `content` images drive the missing-alt finding, the ratio and the Images score. Report `ui` images without alt as a low-priority note, and ignore pixels.
 - Descriptive: describes the image content, not "image.jpg" or "photo"
 - Includes relevant keywords where natural, not keyword-stuffed
 - Length: 10-125 characters
@@ -179,6 +180,12 @@ Add `decoding="async"` to non-LCP images to prevent image decoding from blocking
 - Descriptive: `blue-running-shoes.webp` not `IMG_1234.jpg`
 - Hyphenated, lowercase, no special characters
 - Include relevant keywords
+
+### Duplicate Images
+- Run `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run parse_html.py --url <url> --json > page.json`, then `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run image_duplicates.py page.json`
+- `exact_duplicates`: the same bytes under several URLs. Recommend one canonical URL per image so signals are not split
+- `near_duplicates`: the same photo resized or recompressed (dHash distance 6 or less). On product pages, flag variants that reuse one photo
+- Only content images are checked; icons, pixels, SVGs and flat colors are skipped. `indexed_image_search` is not performed (needs a search API); say so instead of guessing
 
 ### CDN Usage
 - Check if images served from CDN (different domain, CDN headers)

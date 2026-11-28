@@ -34,9 +34,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from typing import Optional
+from urllib.parse import urlparse
 
 try:
     import requests
@@ -86,6 +88,74 @@ _decode_response_content = decode_response_text
 # Largest body read, counted after decompression (shared with render_page).
 MAX_PAGE_BYTES = _MAX_PAGE_BYTES
 
+# Extra request headers for auditing a protected site (a beta behind a
+# shared-secret header, basic auth, a preview cookie). They are sent only to
+# the origin being audited: a redirect to any other scheme, host or port
+# drops them, so a secret never reaches a third party.
+EXTRA_HEADERS_ENV = "CLAUDE_SEO_EXTRA_HEADERS"
+_HEADER_NAME_RE = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+_FORBIDDEN_EXTRA_HEADERS = frozenset({
+    "host", "content-length", "transfer-encoding", "connection", "upgrade",
+    "te", "trailer", "proxy-authorization", "keep-alive",
+})
+
+
+def parse_extra_headers(lines: list[str]) -> dict[str, str]:
+    """Parse ``Name: value`` lines into headers, refusing unsafe ones."""
+    headers: dict[str, str] = {}
+    for line in lines:
+        if not line or not line.strip():
+            continue
+        name, sep, value = line.partition(":")
+        name, value = name.strip(), value.strip()
+        if not sep or not name:
+            raise ValueError("custom headers must look like 'Name: value'")
+        if not _HEADER_NAME_RE.match(name):
+            raise ValueError(f"invalid header name: {name!r}")
+        if name.lower() in _FORBIDDEN_EXTRA_HEADERS:
+            raise ValueError(f"header {name} cannot be overridden")
+        if any(ch in value for ch in "\r\n\0"):
+            raise ValueError(f"header {name} has a line break in its value")
+        headers[name] = value
+    return headers
+
+
+def load_extra_headers(cli_values: Optional[list[str]] = None) -> dict[str, str]:
+    """Headers from CLAUDE_SEO_EXTRA_HEADERS (one per line) plus --header flags.
+
+    The environment variable keeps secrets out of the command line and the
+    session transcript; prefer it for credentials.
+    """
+    env_lines = os.environ.get(EXTRA_HEADERS_ENV, "").splitlines()
+    return parse_extra_headers([*env_lines, *(cli_values or [])])
+
+
+def _origin(url: str) -> tuple[str, str, int]:
+    parsed = urlparse(url)
+    scheme = (parsed.scheme or "").lower()
+    port = parsed.port or (443 if scheme == "https" else 80)
+    return scheme, (parsed.hostname or "").lower(), port
+
+
+def _scope_headers_to_origin(session, origin_url: str, names: list[str]) -> None:
+    """Drop ``names`` from every redirect hop that leaves the audited origin.
+
+    requests copies the previous request's headers onto each redirect and only
+    strips Authorization when the host changes; custom headers would follow
+    the redirect anywhere. Once dropped they stay dropped (fail closed).
+    """
+    allowed = _origin(origin_url)
+    original = session.rebuild_auth
+
+    def rebuild_auth(prepared_request, response):
+        original(prepared_request, response)
+        if _origin(prepared_request.url) != allowed:
+            for name in names:
+                prepared_request.headers.pop(name, None)
+
+    session.rebuild_auth = rebuild_auth
+
+
 # Timing keys of a raw fetch, in the order they are documented.
 _TIMING_KEYS = ("ttfb_ms", "response_time_ms", "fetch_duration_ms")
 # Keys only a raw fetch fills in; a rendered result carries them as null.
@@ -116,6 +186,7 @@ def fetch_page(
     max_bytes: int = MAX_PAGE_BYTES,
     max_time: Optional[float] = None,
     public_only: bool = False,
+    extra_headers: Optional[dict] = None,
 ) -> dict:
     """
     Fetch a web page and return response details.
@@ -144,6 +215,9 @@ def fetch_page(
         public_only: For a URL taken from a page rather than chosen by the
             operator: ``CLAUDE_SEO_LOCAL_TARGETS`` is ignored, so only public
             addresses are fetched.
+        extra_headers: Headers for a protected site, sent only while the
+            request stays on the origin of ``url``; any redirect hop to
+            another scheme, host or port drops them.
 
     Returns:
         Dictionary with url, status_code, content, headers, redirect_chain,
@@ -204,11 +278,15 @@ def fetch_page(
     headers = dict(DEFAULT_HEADERS)
     if user_agent:
         headers["User-Agent"] = user_agent
+    extra = dict(extra_headers or {})
+    headers.update(extra)
 
     try:
         session_options = {"public_only": True} if public_only else {}
         with safe_requests_session(norm_url, **session_options) as session:
             session.max_redirects = max_redirects
+            if extra:
+                _scope_headers_to_origin(session, norm_url, list(extra))
             response = session.get(
                 norm_url,
                 headers=headers,
@@ -378,6 +456,18 @@ def main():
         ),
     )
     parser.add_argument("--no-redirects", action="store_true", help="Don't follow redirects")
+    parser.add_argument(
+        "--header",
+        action="append",
+        metavar="'NAME: VALUE'",
+        help=(
+            "Extra request header for a protected site, repeatable. Sent only "
+            "to the audited origin, never after a redirect elsewhere. For "
+            f"secrets prefer the {EXTRA_HEADERS_ENV} environment variable "
+            "(one 'Name: value' per line), which stays out of the transcript. "
+            "Raw HTTP only."
+        ),
+    )
     parser.add_argument("--user-agent", help="Custom User-Agent string")
     parser.add_argument(
         "--googlebot",
@@ -400,6 +490,16 @@ def main():
     )
 
     args = parser.parse_args()
+
+    try:
+        extra_headers = load_extra_headers(args.header)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if extra_headers and args.render != "never":
+        print("Error: custom headers are supported for raw HTTP fetches only (--render never)",
+              file=sys.stderr)
+        sys.exit(2)
 
     ua = args.user_agent
     if args.googlebot:
@@ -439,7 +539,11 @@ def main():
         follow_redirects=not args.no_redirects,
         user_agent=ua,
         max_time=args.max_time,
+        extra_headers=extra_headers,
     )
+    if extra_headers:
+        print(f"Sent custom headers to the audited origin only: {', '.join(sorted(extra_headers))}",
+              file=sys.stderr)
 
     if args.json:
         _emit_json(

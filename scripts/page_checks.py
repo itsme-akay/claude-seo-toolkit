@@ -84,6 +84,9 @@ except ImportError:
     _HTML_PARSER = "html.parser"
 
 _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from image_roles import CONTENT, PIXEL, image_role  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Thresholds: one table. A value documented in this repository wins over the
@@ -841,8 +844,9 @@ def run_checks(html: str, page_url: str, headers: Optional[dict] = None,
         add("placeholder-text", visible_text[start:placeholder.end() + 60])
 
     # --- Images ---------------------------------------------------------
-    images_total = images_empty_alt = 0
+    images_total = images_empty_alt = content_total = tracking_pixels = 0
     missing_alt: list[str] = []
+    missing_alt_ui: list[str] = []
     missing_dimensions: list[str] = []
     for img in soup.find_all("img"):
         if _attr(img, "aria-hidden").lower() == "true":
@@ -851,17 +855,28 @@ def run_checks(html: str, page_url: str, headers: Optional[dict] = None,
         if not src:
             continue
         images_total += 1
+        role = image_role(img, src)
+        if role == CONTENT:
+            content_total += 1
+        elif role == PIXEL:
+            tracking_pixels += 1
         alt = img.get("alt")
         if alt is None:
-            if not _is_decorative(img):
+            # Only content images drive the finding. Icons, badges and pixels
+            # without alt are counted as a fact so they do not skew the ratio.
+            if _is_decorative(img) or role == PIXEL:
+                pass
+            elif role == CONTENT:
                 missing_alt.append(src)
+            else:
+                missing_alt_ui.append(src)
         elif not _attr(img, "alt") and not _is_decorative(img):
             # An empty alt is valid for decorative images. Counted as a fact, never a finding.
             images_empty_alt += 1
         if not _attr(img, "width") or not _attr(img, "height"):
             missing_dimensions.append(src)
     if missing_alt:
-        add("images-missing-alt", f"{len(missing_alt)} of {images_total} images: {_sample(missing_alt)}",
+        add("images-missing-alt", f"{len(missing_alt)} of {content_total} images: {_sample(missing_alt)}",
             len(missing_alt))
     if missing_dimensions:
         add("images-missing-dimensions",
@@ -1023,7 +1038,9 @@ def run_checks(html: str, page_url: str, headers: Optional[dict] = None,
         "meta_charset": _trim(meta_charset, 40) or None,
         "header_charset": _trim(header_charset, 40) or None,
         "has_viewport": has_viewport,
-        "images": {"total": images_total, "missing_alt": len(missing_alt), "empty_alt": images_empty_alt,
+        "images": {"total": images_total, "content": content_total, "missing_alt": len(missing_alt),
+                   "missing_alt_ui": len(missing_alt_ui), "tracking_pixels": tracking_pixels,
+                   "empty_alt": images_empty_alt,
                    "missing_dimensions": len(missing_dimensions), "first_image_lazy": first_image_lazy},
         "links": {"total": links_total, "without_text": len(links_without_text),
                   "generic_anchor": len(generic_anchors), "http_on_https": len(insecure_links)},

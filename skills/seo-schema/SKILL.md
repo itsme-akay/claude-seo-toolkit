@@ -27,6 +27,15 @@ metadata:
 2. Check for Microdata (`itemscope`, `itemprop`)
 3. Check for RDFa (`typeof`, `property`)
 4. Always recommend JSON-LD as primary format (Google's stated preference)
+5. Before reporting markup as absent, check whether the site may serve it to
+   verified search crawlers only. Some hosted e-commerce platforms do this,
+   checking the crawler by IP or reverse DNS, so a browser fetch, a spoofed
+   Googlebot user agent and validator.schema.org all see no Product markup.
+   On a hosted e-commerce platform, or when the vendor says markup is
+   bot-only, report "not visible to non-crawler fetches; unverified for
+   crawlers" and ask the user to confirm with a tool the search engine runs
+   itself (Search Console URL Inspection or the Rich Results Test). User-agent
+   spoofing is not a substitute.
 
 ## Validation
 

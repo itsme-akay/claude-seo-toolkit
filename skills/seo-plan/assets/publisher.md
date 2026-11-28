@@ -139,9 +139,9 @@ Publishers face highest E-E-A-T scrutiny.
 - Monitor performance vs non-AMP
 
 ### Pagination
-- Proper pagination for multi-page articles
-- Or infinite scroll with proper indexing
-- Canonical to page 1 or full article
+- Link the pages of a multi-page article with crawlable `<a href>` links
+- Give each page a self-referencing canonical, or canonicalize every page to a single view-all page if one exists; never canonicalize page 2+ to page 1
+- Infinite scroll needs a unique, crawlable URL behind each loaded chunk
 
 ## Key Metrics to Track
 

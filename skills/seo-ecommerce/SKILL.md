@@ -87,7 +87,7 @@ Fetch and parse any product page for on-page SEO quality.
 
 | Category | Weight | Criteria |
 |----------|--------|----------|
-| Schema completeness | 25% | Required + recommended Product fields |
+| Schema completeness | 25% | Required + recommended Product fields (if Product markup is not visible to non-crawler fetches on a hosted platform, mark it "unverified for crawlers" and leave this category out of the score until Search Console or the Rich Results Test confirms it) |
 | Title & meta | 15% | Keyword placement, length, format |
 | Image optimization | 20% | Alt text, format, sizing, count |
 | Content quality | 20% | Unique description, specs, reviews |

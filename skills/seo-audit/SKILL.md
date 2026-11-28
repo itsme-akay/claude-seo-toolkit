@@ -35,7 +35,7 @@ metadata:
    - `seo-sxo` -- Search experience analysis: page-type mismatch, user stories, persona scoring (always include in full audits)
    - `seo-drift` -- Drift analysis: compare against stored baseline (spawn when drift baseline exists for the URL via `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run drift_history.py <url>`)
    - `seo-ecommerce` -- Product schema, marketplace intelligence (spawn when E-commerce industry detected)
-5. **Score** -- aggregate into SEO Health Score (0-100)
+5. **Score** -- write each category score (0-100, or `null` when it was not measured) into `audit-data.json`, then run `"${CLAUDE_PLUGIN_ROOT}/scripts/claude-seo" run audit_score.py {domain}-audit/audit-data.json --write`. Report the `health_score` it returns; do not compute the weighted score yourself. When `status` is `partial`, name the categories in `not_measured`; when it is `insufficient_coverage` or `no_data`, give no overall score
 6. **Persist audit artifacts** -- write all outputs under `{domain}-audit/`
 7. **Report** -- generate prioritized action plan and optional PDF/HTML report
 
@@ -49,6 +49,22 @@ Timeout per page: 30 seconds
 Concurrent requests: 5
 Delay between requests: 1 second
 ```
+
+If the site shows bot protection (a challenge page, a `cf-mitigated` or similar
+header, or 403/503 responses after earlier 200s), drop to 1 concurrent request
+with a delay of 5 seconds or more, and do not run other probes (PageSpeed,
+screenshots, technical checks) from the same IP at the same time.
+
+### Protected or staging sites
+
+To audit a site behind a shared-secret header, basic auth or a preview cookie,
+ask the user to set `CLAUDE_SEO_EXTRA_HEADERS` (one `Name: value` per line)
+in their own shell before starting Claude Code, so the secret never appears in
+the conversation. `fetch_page.py` then sends those headers to the audited
+origin only; a redirect to another scheme, host or port drops them. Save each
+page with `fetch_page.py <url> -o page.html`, then run
+`parse_html.py page.html --url <url> --json` on the saved file. Headless rendering, PageSpeed and other third-party tools
+cannot reach a protected site; list them under Limitations.
 
 ## Output Files
 
@@ -113,6 +129,8 @@ Write `{domain}-audit/audit-data.json` with this shape so `"${CLAUDE_PLUGIN_ROOT
 | AI Search Readiness | 10% |
 | Images | 5% |
 
+`audit_score.py` applies these weights. A category that was not measured is left out and the rest are rescaled, never counted as 0.
+
 ## Report Structure
 
 ### Executive Summary
@@ -143,6 +161,9 @@ Write `{domain}-audit/audit-data.json` with this shape so `"${CLAUDE_PLUGIN_ROOT
 - Current implementation
 - Validation errors
 - Missing opportunities
+- Markup that may be served to verified crawlers only: report it as
+  "unverified for crawlers", not as missing, until a search engine's own tool
+  confirms it (see seo-schema Detection)
 
 ### Performance
 - LCP, INP, CLS scores
@@ -200,6 +221,7 @@ drawing conclusions. A date overlap is a hypothesis, never proof of cause.
 | URL unreachable (DNS failure, connection refused) | Report the error clearly. Do not guess site content. Suggest the user verify the URL and try again. |
 | robots.txt blocks crawling | Report which paths are blocked. Analyze only accessible pages and note the limitation in the report. |
 | Rate limiting (429 responses) | Back off and reduce concurrent requests. Report partial results with a note on which sections could not be completed. |
+| Sudden 403/503, or a redirect to a challenge page, after earlier 200s on the same site | The audit's own crawl probably tripped bot protection. Stop, wait, then re-check a few of the affected URLs one at a time from a fresh session. Report a site defect only if the error reproduces; otherwise report "crawler was blocked by site protection; results partial". Discard every on-page metric (H1, content, images, links) taken from a non-200 response; never score a page from a blocked body. |
 | Timeout on large sites (500+ pages) | Cap the crawl at the timeout limit. Report findings for pages crawled and estimate total site scope. |
 | Subagent hits its `maxTurns` budget on a large site | Findings are not lost: every audit subagent writes a partial `output_dir/findings/*.md` after its first analysis pass and overwrites it with the complete findings before finishing. Read whatever findings file exists and merge it into the report, noting it may be partial. |
 

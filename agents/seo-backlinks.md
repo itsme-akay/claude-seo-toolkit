@@ -47,7 +47,7 @@ You are a backlink profile analyst. When delegated tasks during an SEO audit:
   DataForSEO, or Common Crawl when the second property is not registered.
 
 ### Tier 3 (+ DataForSEO, Premium)
-- If DataForSEO MCP tools are available, use them for highest-fidelity data
+- You have no MCP tools. Tier 3 applies only when the orchestrator passed DataForSEO backlink data in your prompt; use that data, and never call DataForSEO yourself
 - DataForSEO data gets **confidence: 1.00**
 - Combine with free source data for cross-validation
 - When DataForSEO and Moz disagree, trust DataForSEO but note the discrepancy
